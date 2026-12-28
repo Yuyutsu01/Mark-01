@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark-01 :: lead enrichment</title>
+<style>
+  :root { --bg:#0c0c0c; --fg:#cccccc; --dim:#767676; --accent:#16c60c; --warn:#f9f1a5;
+          --bad:#e74856; --info:#61d6d6; --line:#333333; }
+  body.amber { --fg:#ffb000; --dim:#8a6200; --accent:#ffcc4d; --warn:#ffe29a; --info:#ffd27a; --line:#4a3500; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  :root { color-scheme:dark; }
+  html, body { height:100%; }
+  body { background:var(--bg); color:var(--fg); display:flex; flex-direction:column;
+         font:14px/1.45 "Cascadia Mono","Cascadia Code",Consolas,"Lucida Console",monospace; }
+  header { display:flex; gap:2ch; flex-wrap:wrap; padding:6px 12px; border-bottom:1px solid var(--line);
+           color:var(--dim); }
+  header b { color:var(--accent); font-weight:400; }
+  #screen { flex:1; overflow:auto; padding:12px; }
+  pre { font:inherit; white-space:pre-wrap; word-break:break-word; }
+  .dim { color:var(--dim); } .ok { color:var(--accent); } .warn { color:var(--warn); }
+  .bad { color:var(--bad); } .info { color:var(--info); }
+  .box { border:1px solid var(--line); padding:8px 12px; margin:0 0 12px; overflow-x:auto; }
+  .box > h2 { font:inherit; color:var(--dim); margin-bottom:4px; }
+  table { border-collapse:collapse; width:100%; }
+  th { text-align:left; font-weight:400; color:var(--dim); }
+  th, td { padding:1px 1.5ch 1px 0; white-space:nowrap; vertical-align:top; }
+  tr.row { cursor:pointer; }
+  tr.row:hover, tr.row:focus { background:var(--fg); color:var(--bg); outline:none; }
+  tr.row:hover *, tr.row:focus * { color:var(--bg); }
+  a { color:var(--info); }
+  form { display:flex; gap:1ch; padding:8px 12px; border-top:1px solid var(--line); }
+  label { color:var(--accent); white-space:nowrap; }
+  input { flex:1; min-width:0; background:transparent; border:0; outline:none; color:var(--fg);
+          font:inherit; caret-color:var(--accent); }
+  .cursor { display:inline-block; width:1ch; background:var(--accent); animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { .cursor { animation:none; } }
+</style>
+</head>
+<body>
+<header id="status">connecting...</header>
+<main id="screen">
+  <div class="box"><h2>-- companies (click a row) --</h2><div id="companies"></div></div>
+  <div class="box"><h2>-- totals --</h2><pre id="totals"></pre></div>
+  <div id="console" aria-live="polite"></div>
+</main>
+<form id="form" autocomplete="off">
+  <label for="cmd">C:\mark-01&gt;</label>
+  <input id="cmd" spellcheck="false" placeholder="type help" autofocus>
+</form>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let state = null, history_ = [], cursor = 0, shownLog = [], logBox = null, drawn = "";
+
+// Page content comes from scraped sites, so it is only ever set as text.
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function link(url) {
+  if (!/^https?:\/\//i.test(url || "")) return el("span", "", url || "-");
+  const a = el("a", "", url);
+  a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+function print(text, cls) {
+  const line = el("pre", cls, text);
+  $("console").append(line);
+  return line;
+}
+function scrollDown() { $("screen").scrollTop = $("screen").scrollHeight; }
+const bar = (value, width = 20) => {
+  const full = Math.round(Math.max(0, Math.min(1, value)) * width);
+  return "[" + "#".repeat(full) + ".".repeat(width - full) + "]";
+};
+const tokens = r => (r.usage?.input_tokens || 0) + (r.usage?.output_tokens || 0);
+const colour = status => status === "ok" ? "ok" : status === "failed" ? "bad" : "warn";
+
+function table(heads, rows) {
+  const t = el("table"), head = el("tr");
+  heads.forEach(h => head.append(el("th", "", h)));
+  t.append(head);
+  rows.forEach(cells => {
+    const tr = el("tr");
+    cells.forEach(([text, cls]) => tr.append(el("td", cls, text)));
+    t.append(tr);
+  });
+  return t;
+}
+
+function render() {
+  const s = state, box = $("companies");
+  const header = $("status");
+  header.replaceChildren();
+  [["agent", s.version], ["groq key", s.keys.groq ? "set" : "MISSING"],
+   ["tavily key", s.keys.tavily ? "set" : "off"], ["state", s.running ? "RUNNING" : "idle"]]
+    .forEach(([name, value]) => {
+      const span = el("span", "", name + ": ");
+      span.append(el("b", value === "MISSING" ? "bad" : "", value));
+      header.append(span);
+    });
+
+  // Redraw the table only when it changed, so a click is never lost to a refresh.
+  const signature = JSON.stringify(s.records);
+  if (signature === drawn) return;
+  drawn = signature;
+  const focused = document.activeElement?.dataset?.domain;
+  const t = table(["domain", "status", "confidence", "emails", "leaders", "pages", "tokens"], []);
+  s.records.forEach(r => {
+    const tr = el("tr", "row");
+    tr.tabIndex = 0; tr.dataset.domain = r.domain;
+    [[r.domain], [r.status, colour(r.status)],
+     [`${(r.confidence ?? 0).toFixed(2)} ${bar(r.confidence ?? 0, 10)}`, colour(r.status)], [(r.emails || []).length], [(r.leaders || []).length],
+     [Object.keys(r.pages || {}).length], [tokens(r)]]
+      .forEach(([text, cls]) => tr.append(el("td", cls, text)));
+    const open = () => run("show " + r.domain);
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+    t.append(tr);
+  });
+  box.replaceChildren(s.records.length ? t : el("pre", "dim", "no results yet. try: run postman.com"));
+  if (focused) box.querySelector(`[data-domain="${CSS.escape(focused)}"]`)?.focus();
+
+  const sum = f => s.records.reduce((total, r) => total + f(r), 0);
+  const count = status => s.records.filter(r => r.status === status).length;
+  $("totals").textContent =
+    `companies ${s.records.length}   ok ${count("ok")}   partial ${count("partial")}   failed ${count("failed")}\n` +
+    `leaders ${sum(r => (r.leaders || []).length)}   emails ${sum(r => (r.emails || []).length)}   ` +
+    `llm requests ${sum(r => r.stats?.llm_requests || 0)}   tokens ${sum(tokens)}   ` +
+    `cost $${sum(r => r.usage?.cost_usd || 0).toFixed(5)} (unconfirmed prices)`;
+}
+
+function follow() {
+  // Stream the run log into the console as new lines arrive.
+  const lines = state.log;
+  if (!lines.length) return;
+  // A different first line, or a shorter log, means a new run started.
+  if (lines[0] !== shownLog[0] || lines.length < shownLog.length) { logBox = null; shownLog = []; }
+  const fresh = lines.slice(shownLog.length);
+  if (!fresh.length) return;  // so cleared output stays cleared
+  if (!logBox) { logBox = el("div"); $("console").append(logBox); }
+  fresh.forEach(line => logBox.append(el("pre",
+    /failed|-> (error|blocked|timeout)|\[could not/i.test(line) ? "bad" : /^\s/.test(line) ? "dim" : "info", line)));
+  shownLog = lines.slice();
+  scrollDown();
+}
+
+async function refresh() {
+  try {
+    const response = await fetch("/api/state");
+    state = await response.json();
+    render(); follow();
+  } catch (e) {
+    $("status").textContent = "server not reachable - start it with: python -m enricher.dashboard";
+  }
+}
+
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", body: JSON.stringify(body || {}),
+    headers: { "Content-Type": "application/json", "X-Dashboard": "1" } });
+  return response.json();
+}
+
+const commands = {
+  help() {
+    print([
+      "  list                 show every company",
+      "  show <domain>        full record: overview, emails, leaders, pages, errors",
+      "  run <domain> ...     enrich live (uses your API quota)",
+      "  stop                 stop the current run",
+      "  log                  print the last run log again",
+      "  metrics              run history and evaluation scores",
+      "  rules                the current rulebook",
+      "  json <domain>        raw record",
+      "  theme                switch green / amber",
+      "  clear                clear the console"].join("\n"));
+  },
+  list() {
+    state.records.forEach(r => print(
+      `  ${r.domain.padEnd(28)} ${bar(r.confidence ?? 0)} ${(r.confidence ?? 0).toFixed(2)}  ${r.status}`, colour(r.status)));
+    if (!state.records.length) print("  nothing yet", "dim");
+  },
+  show([domain]) {
+    const r = find(domain);
+    if (!r) return;
+    print(`\n=== ${r.domain}  ${r.status.toUpperCase()}  confidence ${(r.confidence ?? 0).toFixed(2)} ${bar(r.confidence ?? 0)}`, colour(r.status));
+    print("overview:  " + (r.overview || "-"));
+    print("audience:  " + (r.target_audience || "-"));
+    print("emails:    " + ((r.emails || []).join(", ") || "-"));
+    print("leaders:");
+    (r.leaders || []).forEach(p => {
+      print(`  > ${p.name}  ${p.role || "(no title)"}  [${p.found_via}]`, "ok");
+      const profile = print("      linkedin: ", "dim");
+      profile.append(link(p.linkedin_url));
+      const source = print("      source:   ", "dim");
+      source.append(link(p.source_url));
+    });
+    if (!(r.leaders || []).length) print("  none found", "warn");
+    print("pages:");
+    Object.entries(r.pages || {}).forEach(([url, status]) =>
+      print(`  ${status.padEnd(10)} ${url}`, status === "ok" ? "dim" : "warn"));
+    const st = r.stats || {};
+    print(`run:       ${st.rounds ?? 0} round(s), stop: ${st.stop_reason || "-"}, ` +
+          `${st.llm_requests ?? 0} llm request(s), ${tokens(r)} tokens, ${st.seconds ?? 0}s`);
+    (r.errors || []).forEach(error => print("  ! " + error, "warn"));
+  },
+  json([domain]) {
+    const r = find(domain);
+    if (r) print(JSON.stringify(r, null, 2), "info");
+  },
+  metrics() {
+    const box = el("div", "box");
+    box.append(el("h2", "", "-- recent runs --"));
+    box.append(state.runs.length
+      ? table(["time", "domain", "status", "filled", "verified", "loop gain", "tokens", "seconds"],
+          state.runs.slice(-12).map(r => [[r.time ? new Date(r.time).toLocaleTimeString() : "-"], [r.domain],
+            [r.status, colour(r.status)], [`${r.fields_filled}/5`],
+            [r.verified_share == null ? "-" : r.verified_share.toFixed(2)],
+            [r.facts_added_by_loop], [r.tokens], [r.seconds]]))
+      : el("pre", "dim", "no runs logged yet"));
+    box.append(el("h2", "", "-- evaluation scores --"));
+    box.append(state.evals.length
+      ? table(["version", "split", "mode", "f1", "precision"], state.evals.slice(-12).map(e =>
+          [[e.agent_version], [e.split], [e.mode], [e.f1?.toFixed(2) ?? "-"], [e.precision?.toFixed(2) ?? "-"]]))
+      : el("pre", "warn", "not measured: the labelled companies in gold/ are not written yet"));
+    $("console").append(box);
+  },
+  rules() {
+    print(`rulebook ${state.version}`);
+    state.rules.forEach((rule, i) => print(`  ${i + 1}. ${rule}`));
+    if (!state.rules.length) print("  no extra rules", "dim");
+  },
+  async run(args) {
+    if (!args.length) return print("usage: run <domain> [domain ...]", "warn");
+    const answer = await post("/api/run", { domains: args });
+    if (answer.error) print(answer.error, "bad");
+    else { shownLog = []; logBox = null; await refresh(); }
+  },
+  async stop() {
+    await post("/api/stop");
+    print("stop requested", "warn");
+  },
+  log() {
+    state.log.forEach(line => print(line, "dim"));
+    if (!state.log.length) print("no run yet in this session", "dim");
+  },
+  theme() { document.body.classList.toggle("amber"); },
+  clear() { $("console").replaceChildren(); shownLog = state.log.slice(); logBox = null; },
+};
+
+function find(domain) {
+  const r = state.records.find(x => x.domain === (domain || "").toLowerCase());
+  if (!r) print(domain ? `no record for ${domain}` : "give a domain, e.g. show postman.com", "warn");
+  return r;
+}
+
+async function run(input) {
+  const [name, ...args] = input.trim().split(/\s+/);
+  if (!name) return;
+  print(`C:\\mark-01> ${input}`, "dim");
+  const command = Object.hasOwn(commands, name.toLowerCase()) && commands[name.toLowerCase()];
+  if (!state) print("not connected yet", "bad");
+  else if (command) await command(args);
+  else print(`'${name}' is not recognized. Type help.`, "bad");
+  scrollDown();
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const input = $("cmd").value;
+  $("cmd").value = "";
+  if (input.trim()) { history_.push(input); cursor = history_.length; }
+  run(input);
+});
+$("cmd").addEventListener("keydown", e => {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  e.preventDefault();
+  cursor = Math.max(0, Math.min(history_.length, cursor + (e.key === "ArrowUp" ? -1 : 1)));
+  $("cmd").value = history_[cursor] || "";
+});
+
+print("Mark-01 Lead Enrichment Agent. Type help for commands.", "ok");
+const poll = async () => { await refresh(); setTimeout(poll, state?.running ? 700 : 3000); };
+poll();
+</script>
+</body>
+</html>

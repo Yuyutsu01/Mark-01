@@ -1,0 +1,170 @@
+[
+  {
+    "domain": "postman.com",
+    "status": "ok",
+    "overview": "Postman provides an API platform that helps users design, test, document, and monitor APIs throughout their lifecycle. It streamlines collaboration and governance so developers and organizations can create better APIs faster.",
+    "target_audience": "developers and companies building APIs",
+    "emails": [
+      "info@postman.com",
+      "info-jp@postman.com"
+    ],
+    "leaders": [
+      {
+        "name": "Abhinav Asthana",
+        "role": "CEO and co-founder",
+        "linkedin_url": "https://www.linkedin.com/in/abhinavasthana",
+        "found_via": "website",
+        "linkedin_via": "search",
+        "source_url": "https://www.postman.com/company/about-postman"
+      },
+      {
+        "name": "Ankit Sobti",
+        "role": "co-founder",
+        "linkedin_url": "https://www.linkedin.com/in/ankit-sobti",
+        "found_via": "website",
+        "linkedin_via": "search",
+        "source_url": "https://www.postman.com/company/about-postman"
+      },
+      {
+        "name": "Abhijit Kane",
+        "role": "co-founder",
+        "linkedin_url": "https://www.linkedin.com/in/abhijitkane",
+        "found_via": "website",
+        "linkedin_via": "search",
+        "source_url": "https://www.postman.com/company/about-postman"
+      }
+    ],
+    "confidence": 1.0,
+    "pages": {
+      "https://postman.com/": "ok",
+      "https://www.postman.com/company/about-postman": "ok",
+      "https://www.postman.com/company/contact-us": "ok"
+    },
+    "usage": {
+      "input_tokens": 2865,
+      "output_tokens": 606,
+      "cost_usd": 0.00079335
+    },
+    "stats": {
+      "agent_version": "v001",
+      "rounds": 1,
+      "llm_requests": 2,
+      "people_proposed": 3,
+      "people_verified": 3,
+      "facts_added_by_loop": 3,
+      "seconds": 35.77,
+      "stop_reason": "complete"
+    },
+    "errors": []
+  },
+  {
+    "domain": "supabase.com",
+    "status": "ok",
+    "overview": "Supabase provides an open‑source platform that gives developers a full Postgres database with built‑in authentication, real‑time APIs, edge functions, storage and vector search. It lets teams build and scale applications quickly without managing server infrastructure.",
+    "target_audience": "Developers building web, mobile and AI applications",
+    "emails": [
+      "legal@supabase.com",
+      "privacy@supabase.com",
+      "abuse@supabase.com",
+      "security@supabase.com",
+      "help-events@supabase.com"
+    ],
+    "leaders": [
+      {
+        "name": "Tracy Lane",
+        "role": "General Counsel",
+        "linkedin_url": null,
+        "found_via": "website",
+        "linkedin_via": null,
+        "source_url": "https://supabase.com/contact-us"
+      },
+      {
+        "name": "Paul Copplestone",
+        "role": "CEO, Co-Founder",
+        "linkedin_url": "https://www.linkedin.com/in/paulcopplestone",
+        "found_via": "search",
+        "linkedin_via": "search",
+        "source_url": "https://www.linkedin.com/in/paulcopplestone"
+      }
+    ],
+    "confidence": 0.96,
+    "pages": {
+      "https://supabase.com/": "ok",
+      "https://supabase.com/company": "ok",
+      "https://supabase.com/contact-us": "ok",
+      "https://supabase.com/team": "not_found"
+    },
+    "usage": {
+      "input_tokens": 5100,
+      "output_tokens": 521,
+      "cost_usd": 0.0010776
+    },
+    "stats": {
+      "agent_version": "v001",
+      "rounds": 2,
+      "llm_requests": 2,
+      "people_proposed": 1,
+      "people_verified": 1,
+      "facts_added_by_loop": 3,
+      "seconds": 47.09,
+      "stop_reason": "complete"
+    },
+    "errors": [
+      "https://supabase.com/team: HTTP 404: not_found"
+    ]
+  },
+  {
+    "domain": "vapi.ai",
+    "status": "ok",
+    "overview": "Vapi provides a platform for building, deploying, and managing voice AI agents that handle inbound calls and automate conversations. The service includes real‑time monitoring, enterprise‑grade configurability, and infrastructure that scales to millions of calls with low latency.",
+    "target_audience": "Enterprises and development teams that need reliable, scalable voice AI solutions",
+    "emails": [
+      "support@vapi.ai"
+    ],
+    "leaders": [
+      {
+        "name": "Jordan D.",
+        "role": "Founder, CEO",
+        "linkedin_url": null,
+        "found_via": "search",
+        "linkedin_via": null,
+        "source_url": "https://www.linkedin.com/company/vapi-ai"
+      },
+      {
+        "name": "Nikhil Gupta",
+        "role": "Founder, CTO",
+        "linkedin_url": null,
+        "found_via": "search",
+        "linkedin_via": null,
+        "source_url": "https://www.linkedin.com/company/vapi-ai"
+      }
+    ],
+    "confidence": 0.84,
+    "pages": {
+      "https://vapi.ai/": "ok",
+      "https://vapi.ai/sales": "ok",
+      "https://docs.vapi.ai/support": "ok",
+      "https://vapi.ai/team": "not_found",
+      "https://vapi.ai/about": "not_found"
+    },
+    "usage": {
+      "input_tokens": 2535,
+      "output_tokens": 571,
+      "cost_usd": 0.00072285
+    },
+    "stats": {
+      "agent_version": "v001",
+      "rounds": 3,
+      "llm_requests": 3,
+      "people_proposed": 2,
+      "people_verified": 0,
+      "facts_added_by_loop": 4,
+      "seconds": 27.44,
+      "stop_reason": "round_limit"
+    },
+    "errors": [
+      "https://vapi.ai/team: HTTP 404: not_found",
+      "https://vapi.ai/about: HTTP 404: not_found"
+    ]
+  }
+]
